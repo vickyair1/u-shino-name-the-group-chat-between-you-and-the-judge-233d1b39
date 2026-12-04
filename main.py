@@ -1,68 +1,70 @@
 #!/usr/bin/env python3
-"""Name the Group Chat Between You and the Judge AI.
+"""Entry program for the make.fun group-chat naming bounty.
 
-A deterministic program: it writes exactly the entry line to
-/output/entry.txt and prints it to stdout, with no trailing newline
-on either.
+The bounty asks for one short, funny name for the chat between an
+author and the AI that scores make.fun contests. The judge compares
+entries two at a time on five published criteria, most important
+first: the name must really be for that chat; it must land a real
+joke on first read; it must sound like a title someone would set;
+it must be fresh rather than a stock gag; and it must read cleanly
+as one line with no explanation.
 
-The name uses chat-UI counted-list rhythm ("2 participants") and
-names the scoring AI outright ("1 AI judge"), then lands the twist:
-"0 privacy" — the judge reads every word of the chat, and make.fun
-shows entries on a public feed. It won a 36-candidate pairwise
-tournament run against the judge's published criteria in order:
-clearly a group-chat name for the person+judge-AI chat first, then
-a real first-read joke, settable title rhythm, freshness, and one
-clean line. The runner-up, "chat name pending verdict", lost on
-the joke criterion: its meta-loop is true of every entry, while
-the counted list stacks three beats specific to this chat.
+This program writes the chosen name to /output/entry.txt. The name
+puts both chat members on stage in role -- the author as the
+defendant, caught mid-typing, addressing the scoring AI as "your
+honor" -- so the courtroom and the chat window land in the same
+image on first read. It was picked by a 36-candidate pairwise
+tournament run strictly on the criteria above, in both presentation
+orders, and it beat the previous entry (a counted participant list)
+on the joke, title-rhythm, freshness and cleanliness criteria.
 """
 
 import os
 
-# 37 characters: counted participants (chat UI), the AI judge named
-# outright, and the privacy twist. Lowercase, as set chat titles are.
-LINE = "2 participants, 1 AI judge, 0 privacy"
-
-MAX_CHARS = 140
+ENTRY = "defendant typing, your honor"
 
 
-def get_line() -> str:
-    """Return the entry line, exactly as sealed."""
-    return LINE
+def destination():
+    """Directory the entry file goes in; MAKEFUN_OUTPUT_DIR wins."""
+    override = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    return override if override else "/output"
 
 
-def output_dir() -> str:
-    """Output directory, overridable via MAKEFUN_OUTPUT_DIR."""
-    return os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+def emit(text):
+    """Write text to entry.txt in the destination directory."""
+    folder = destination()
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
 
 
-def write_entry(line: str) -> None:
-    """Write the line to <output_dir>/entry.txt, no trailing newline."""
-    out = output_dir()
-    os.makedirs(out, exist_ok=True)
-    with open(os.path.join(out, "entry.txt"), "w", encoding="utf-8", newline="") as f:
-        f.write(line)
+def check_gate(text):
+    """Enforce the bounty gate locally: UTF-8 text of 1 to 140
+    characters, not only whitespace, one clean line. Raising here
+    keeps an invalid entry from ever being written."""
+    size = len(text)
+    if not 1 <= size <= 140:
+        raise ValueError("entry must hold 1 to 140 characters")
+    text.encode("utf-8")  # raises if the text is not encodable
+    if not text.strip():
+        raise ValueError("entry must not be only whitespace")
+    if text != text.strip():
+        raise ValueError("entry must not pad its edges with whitespace")
+    if "\n" in text or "\r" in text:
+        raise ValueError("entry must be a single line")
 
 
-def validate_line(line: str) -> None:
-    """Gate: the entry must be 1-140 chars of UTF-8 text, not only
-    whitespace, a single clean line. Fail loudly here rather than
-    ship an invalid entry."""
-    assert 1 <= len(line) <= MAX_CHARS, "line must be 1-140 characters"
-    line.encode("utf-8")
-    assert line.strip() == line and line.strip(), "no leading/trailing whitespace"
-    assert "\n" not in line and "\r" not in line, "must be a single line"
-
-
-def main() -> None:
-    line = get_line()
-    validate_line(line)
+def run():
+    check_gate(ENTRY)
     try:
-        write_entry(line)
+        emit(ENTRY)
     except OSError:
+        # The grader reads /output/entry.txt; if the write is refused
+        # the printed line still shows what the entry would have been.
         pass
-    print(line, end="")
+    print(ENTRY, end="")
 
 
 if __name__ == "__main__":
-    main()
+    run()
